@@ -1,1 +1,25 @@
-
+name: Crear IPA
+on: [push, workflow_dispatch]
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar proyecto
+        run: |
+          ls -la
+          unzip -o FlarialM.zip -d app
+          cd app
+          brew install xcodegen
+          xcodegen generate
+          ls -la
+      - name: Compilar
+        working-directory: app
+        run: xcodebuild -project FlarialM.xcodeproj -scheme FlarialM -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Empaquetar IPA
+        working-directory: app
+        run: mkdir Payload && cp -r build/Build/Products/Release-iphoneos/FlarialM.app Payload/ && zip -r FlarialM.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlarialM-ipa
+          path: app/FlarialM.ipa
