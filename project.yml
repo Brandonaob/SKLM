@@ -1,0 +1,16 @@
+name: FlarialM
+options: {bundleIdPrefix: com.flarialm}
+targets:
+  FlarialM:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [Sources, Res]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Flarial M
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UIAppFonts: [Sacramento.ttf]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
