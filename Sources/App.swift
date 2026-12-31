@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 @main struct FlarialMApp: App {
     @StateObject var player = Player()
-    var body: some Scene { WindowGroup { Root().environmentObject(player).preferredColorScheme(.dark) } }
+    var body: some Scene { WindowGroup { Launch().environmentObject(player).preferredColorScheme(.dark) } }
 }
 let purple = Color(red: 0.72, green: 0.3, blue: 1)
 let card = Color(red: 0.11, green: 0.09, blue: 0.15)
@@ -15,6 +15,8 @@ struct Root: View {
     @State var query = ""
     @State var importing = false
     @State var settings = false
+    @State var full = false
+    @State var opened: Group_? = nil
     let tabs = [("Inicio","house.fill"),("Explorar","safari"),("Biblioteca","music.note"),("Buscar","magnifyingglass")]
 
     var body: some View {
@@ -22,17 +24,25 @@ struct Root: View {
             bg.ignoresSafeArea()
             VStack(spacing: 0) {
                 ScrollView { VStack(alignment: .leading, spacing: 14) { header; content }.padding(.horizontal, 18) }
-                if p.index != nil { bar }
-                HStack {
-                    ForEach(0..<4) { i in
-                        Button { tab = i; query = "" } label: {
-                            VStack(spacing: 5) { Image(systemName: tabs[i].1).font(.title2); Text(tabs[i].0).font(.caption) }
-                                .frame(maxWidth: .infinity).foregroundColor(tab == i ? purple : .gray)
-                        }
-                    }
-                }.padding(.top, 10)
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                if p.current != nil { bar }
+                HStack(spacing: 0) {
+                    ForEach(0..<4) { i in
+                        Button { tab = i; query = "" } label: {
+                            VStack(spacing: 4) { Image(systemName: tabs[i].1).font(.title3); Text(tabs[i].0).font(.caption2) }
+                                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                                .background(Capsule().fill(.white.opacity(tab == i ? 0.12 : 0)))
+                                .foregroundColor(tab == i ? purple : .white)
+                        }
+                    }
+                }.padding(6).glass()
+            }.padding(.horizontal, 16)
+        }
+        .sheet(isPresented: $full) { NowPlaying() }
+        .sheet(item: $opened) { g in SongList(title: g.id, songs: g.songs) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], allowsMultipleSelection: true) { r in
             if case .success(let u) = r { p.add(u) }
         }
@@ -47,7 +57,7 @@ struct Root: View {
     }
     @ViewBuilder var header: some View {
         HStack {
-            Image("logo").resizable().frame(width: 48, height: 48)
+            Image("logo").resizable().frame(width: 48, height: 48).cornerRadius(9)
             Spacer()
             Button { settings = true } label: {
                 Image(systemName: "person.fill").font(.title2).foregroundColor(.white).frame(width: 46, height: 46).background(Circle().fill(purple.opacity(0.25)))
@@ -98,20 +108,31 @@ struct Root: View {
     }
     @ViewBuilder var library: some View {
         title("Tu biblioteca")
-        ForEach(Array(p.songs.enumerated()), id: \.element) { i, u in
-            let name = u.deletingPathExtension().lastPathComponent
-            if query.isEmpty || name.localizedCaseInsensitiveContains(query) {
-                Button { p.play(i) } label: { Label(name, systemImage: "music.note").frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8) }
+        if query.isEmpty {
+            Button { opened = Group_(id: "Favoritas", songs: p.songs.filter { p.liked.contains($0.lastPathComponent) }) } label: { Label("Favoritas", systemImage: "heart.fill") }
+            ForEach(p.lists.keys.sorted(), id: \.self) { k in
+                Button { opened = Group_(id: k, songs: p.songs.filter { p.lists[k]?.contains($0.lastPathComponent) == true }) } label: { Label(k, systemImage: "square.stack") }
+            }
+        }
+        ForEach(p.songs, id: \.self) { u in
+            let t = p.tag(u)
+            if query.isEmpty || (t.title + t.artist).localizedCaseInsensitiveContains(query) {
+                Button { p.play(u) } label: {
+                    HStack { Cover(art: t.art).frame(width: 48); VStack(alignment: .leading) { Text(t.title); Text(t.artist).font(.caption).foregroundColor(.gray) }; Spacer() }
+                }.foregroundColor(.white)
             }
         }
         Button("Importar canciones") { importing = true }.buttonStyle(.borderedProminent).tint(purple)
     }
-    var bar: some View {
-        HStack(spacing: 22) {
-            Text(p.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            Button { p.step(-1) } label: { Image(systemName: "backward.fill") }
-            Button { p.playing ? p.pause() : p.resume() } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill") }
-            Button { p.step(1) } label: { Image(systemName: "forward.fill") }
-        }.foregroundColor(.white).padding(14).background(card)
+    @ViewBuilder var bar: some View {
+        if let u = p.current {
+            HStack(spacing: 18) {
+                Button { full = true } label: {
+                    HStack { Cover(art: p.tag(u).art).frame(width: 40); VStack(alignment: .leading) { Text(p.tag(u).title).font(.subheadline.bold()); Text(p.tag(u).artist).font(.caption).foregroundColor(.gray) }.lineLimit(1); Spacer() }.contentShape(Rectangle())
+                }
+                Button { p.playing ? p.pause() : p.resume() } label: { Image(systemName: p.playing ? "pause.fill" : "play.fill").font(.title2) }
+                Button { p.step(1) } label: { Image(systemName: "forward.fill").font(.title2) }
+            }.foregroundColor(.white).padding(.horizontal, 16).padding(.vertical, 8).glass()
+        }
     }
 }
